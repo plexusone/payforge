@@ -27,7 +27,7 @@ func TestSyncCreatesTheCatalogOnAnEmptyAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Two priced plans (plus, business) with a month and a year price each.
-	if k := kinds(r); k[stripe.SyncCreateProduct] != 2 || k[stripe.SyncCreatePrice] != 4 || len(r.Actions) != 6 {
+	if k := kinds(r); k[stripe.SyncCreateProduct] != 2 || k[stripe.SyncCreatePrice] != 4 || len(r.Actions) != 7 {
 		t.Fatalf("actions = %+v", r.Actions)
 	}
 	if !r.Changed() || r.DryRun {
@@ -93,7 +93,7 @@ func TestSyncDryRunWritesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !r.DryRun || !r.Changed() || len(r.Actions) != 6 {
+	if !r.DryRun || !r.Changed() || len(r.Actions) != 7 {
 		t.Fatalf("report = %+v", r)
 	}
 	for _, c := range f.calls {

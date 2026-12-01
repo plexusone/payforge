@@ -102,6 +102,10 @@ func (l *Lifecycle) Handle(ctx context.Context, ev Event) (Result, error) {
 	}
 	switch ev.Kind {
 	case EventSubscriptionCreated, EventSubscriptionUpdated, EventSubscriptionEnded:
+	case EventScheduleChanged:
+		if l.Provider == nil {
+			return Result{Outcome: OutcomeIgnored, Reason: "a schedule's event needs a Provider to read the subscription"}, nil
+		}
 	case EventRefunded:
 		return l.handleRefund(ctx, ev)
 	case EventAccountUpdated:
@@ -121,7 +125,11 @@ func (l *Lifecycle) Handle(ctx context.Context, ev Event) (Result, error) {
 	} else if dup {
 		return Result{Outcome: OutcomeDuplicate}, nil
 	}
-	if ev.Subscription == nil {
+	if ev.Kind == EventScheduleChanged {
+		if ev.CustomerID == "" {
+			return l.skip(ctx, ev, "the event names no customer")
+		}
+	} else if ev.Subscription == nil {
 		return l.skip(ctx, ev, "the event carries no subscription")
 	}
 	if ev.Account != "" {
@@ -149,7 +157,10 @@ func (l *Lifecycle) Handle(ctx context.Context, ev Event) (Result, error) {
 		return Result{Outcome: OutcomeDuplicate}, nil
 	}
 
-	subs := []SubscriptionState{*ev.Subscription}
+	var subs []SubscriptionState
+	if ev.Subscription != nil {
+		subs = []SubscriptionState{*ev.Subscription}
+	}
 	if l.Provider != nil && ev.CustomerID != "" {
 		listed, err := l.Provider.Subscriptions(ctx, ev.CustomerID)
 		if err != nil {
@@ -211,6 +222,8 @@ type candidate struct {
 	sub  SubscriptionState
 	plan pricingspec.Plan
 	rank int
+	// interval is how the subscription's plan is billed.
+	interval pricingspec.Interval
 }
 
 // entitlement decides what the account is on from its subscriptions: the
@@ -223,17 +236,18 @@ func (l *Lifecycle) entitlement(subject string, ev Event, subs []SubscriptionSta
 
 	var granting, other []candidate
 	for _, s := range subs {
-		plan, ok := l.planOf(s)
+		plan, interval, ok := l.planOf(s)
 		if !ok {
 			continue // a price the spec does not know never grants
 		}
-		c := candidate{sub: s, plan: plan, rank: l.Spec.TierRank(plan.Tier)}
+		c := candidate{sub: s, plan: plan, rank: l.Spec.TierRank(plan.Tier), interval: interval}
 		if Grants(s.Status) {
 			granting = append(granting, c)
 		} else {
 			other = append(other, c)
 		}
 	}
+	// best sorts cs, so the rest follow the best in order.
 	best := func(cs []candidate) candidate {
 		sort.SliceStable(cs, func(i, j int) bool {
 			if cs[i].rank != cs[j].rank {
@@ -251,11 +265,12 @@ func (l *Lifecycle) entitlement(subject string, ev Event, subs []SubscriptionSta
 		c := best(granting)
 		e.Plan, e.Granted, e.SubscribedPlan = c.plan.ID, true, c.plan.ID
 		e.Status, e.ValidUntil, e.SubscriptionID = c.sub.Status, c.sub.PeriodEnd, c.sub.ID
+		e.Interval, e.Next, e.NextUnknown = c.interval, l.next(c, granting[1:]), c.sub.UpcomingUnknown
 	case len(other) > 0:
 		// Nothing grants: report the best of what does not, for information.
 		c := best(other)
 		e.SubscribedPlan, e.Status, e.SubscriptionID = c.plan.ID, c.sub.Status, c.sub.ID
-		e.ValidUntil = c.sub.PeriodEnd
+		e.ValidUntil, e.Interval = c.sub.PeriodEnd, c.interval
 	}
 	return e
 }
@@ -266,20 +281,22 @@ func (l *Lifecycle) entitlement(subject string, ev Event, subs []SubscriptionSta
 // only when the host listed it in LegacyPrices, for the plan listed there. A key
 // for another app, a plan or interval the spec does not have, any other key, or
 // an unlisted keyless price resolves to nothing, so a price made by hand can
-// never grant. With several lines the highest plan wins.
-func (l *Lifecycle) planOf(s SubscriptionState) (pricingspec.Plan, bool) {
+// never grant. With several lines the highest plan wins. The interval is the
+// plan's line's, empty for a legacy price.
+func (l *Lifecycle) planOf(s SubscriptionState) (pricingspec.Plan, pricingspec.Interval, bool) {
 	var best pricingspec.Plan
+	var interval pricingspec.Interval
 	bestRank, found := 0, false
-	consider := func(p pricingspec.Plan) {
+	consider := func(p pricingspec.Plan, iv pricingspec.Interval) {
 		// The same tier resolves by plan ID, so the order of the lines does not matter.
 		if r := l.Spec.TierRank(p.Tier); !found || r > bestRank || (r == bestRank && p.ID < best.ID) {
-			best, bestRank, found = p, r, true
+			best, interval, bestRank, found = p, iv, r, true
 		}
 	}
 	for _, it := range s.Items {
 		if app, id, iv, ok := ParsePlanLookupKey(it.LookupKey); ok {
 			if p, has := l.Spec.Plan(id); has && app == l.Spec.App && hasPrice(p, iv) {
-				consider(p)
+				consider(p, iv)
 			}
 			continue
 		}
@@ -288,11 +305,11 @@ func (l *Lifecycle) planOf(s SubscriptionState) (pricingspec.Plan, bool) {
 		}
 		if id, listed := l.LegacyPrices[it.PriceID]; listed {
 			if p, has := l.Spec.Plan(id); has {
-				consider(p)
+				consider(p, "")
 			}
 		}
 	}
-	return best, found
+	return best, interval, found
 }
 
 func hasPrice(p pricingspec.Plan, iv pricingspec.Interval) bool {

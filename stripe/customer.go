@@ -51,7 +51,9 @@ func (c *Client) EnsureCustomer(ctx context.Context, s payforge.Subject) (string
 	return cust.ID, nil
 }
 
-// Portal opens the customer portal for a customer.
+// Portal opens the customer portal for a customer, with the configuration a sync
+// keeps for the app. Before the first sync, or when the key may not list
+// configurations, it opens with the account's default one.
 func (c *Client) Portal(ctx context.Context, customerID, returnURL string) (string, error) {
 	if customerID == "" {
 		return "", fmt.Errorf("%w: no customer", payforge.ErrInvalidSubject)
@@ -59,12 +61,38 @@ func (c *Client) Portal(ctx context.Context, customerID, returnURL string) (stri
 	if err := c.checkURL(returnURL); err != nil {
 		return "", err
 	}
-	sess, err := c.sc.V1BillingPortalSessions.Create(ctx, &stripesdk.BillingPortalSessionCreateParams{
-		Customer:  stripesdk.String(customerID),
-		ReturnURL: stripesdk.String(returnURL),
-	})
+	config, err := c.portalConfigID(ctx)
+	if err != nil {
+		return "", err
+	}
+	sess, err := c.portalSession(ctx, customerID, returnURL, config)
+	if err != nil && config != "" {
+		// The configuration may have been deactivated since it was found. Look
+		// again, and try once more only if it is another one now.
+		c.forgetPortal(config)
+		now, findErr := c.portalConfigID(ctx)
+		if findErr == nil && now != config {
+			sess, err = c.portalSession(ctx, customerID, returnURL, now)
+		}
+	}
 	if err != nil {
 		return "", fmt.Errorf("stripe: create portal session: %w", err)
 	}
 	return sess.URL, nil
+}
+
+func (c *Client) portalSession(ctx context.Context, customerID, returnURL, config string) (*stripesdk.BillingPortalSession, error) {
+	return c.sc.V1BillingPortalSessions.Create(ctx, &stripesdk.BillingPortalSessionCreateParams{
+		Customer:      stripesdk.String(customerID),
+		ReturnURL:     stripesdk.String(returnURL),
+		Configuration: optional(config),
+	})
+}
+
+// optional is nil for an empty string, which leaves a parameter out.
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return stripesdk.String(s)
 }

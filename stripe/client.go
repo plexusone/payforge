@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 
 	stripesdk "github.com/stripe/stripe-go/v87"
 
@@ -53,6 +54,8 @@ type Config struct {
 	// eligible for Managed Payments; optional with SellerSelf, where empty leaves
 	// products' tax codes alone.
 	TaxCode string
+	// Portal is what the app's customer portal says. Sync keeps the portal.
+	Portal Portal
 	// MaxNetworkRetries is how often the library retries a request that failed
 	// for a transient reason. The library's retries reuse the idempotency key.
 	// Zero uses the library's default of 2.
@@ -69,6 +72,11 @@ type Client struct {
 
 	seller  Seller
 	taxCode string
+
+	portal   Portal
+	portalMu sync.Mutex
+	// portalID is the app's portal configuration, once found.
+	portalID string
 }
 
 var _ payforge.Billing = (*Client)(nil)
@@ -90,6 +98,9 @@ func New(spec *pricingspec.Spec, cfg Config) (*Client, error) {
 	}
 	seller, err := checkSeller(spec, cfg)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkPortal(cfg.Portal); err != nil {
 		return nil, err
 	}
 	bc := &stripesdk.BackendConfig{
@@ -120,7 +131,7 @@ func New(spec *pricingspec.Spec, cfg Config) (*Client, error) {
 			}
 		}
 	}
-	return &Client{spec: spec, hosts: hosts, mode: mode, locker: cfg.Locker, seller: seller, taxCode: cfg.TaxCode, sc: stripesdk.NewClient(cfg.SecretKey, stripesdk.WithBackends(stripesdk.NewBackendsWithConfig(bc)))}, nil
+	return &Client{spec: spec, hosts: hosts, mode: mode, locker: cfg.Locker, seller: seller, taxCode: cfg.TaxCode, portal: cfg.Portal, sc: stripesdk.NewClient(cfg.SecretKey, stripesdk.WithBackends(stripesdk.NewBackendsWithConfig(bc)))}, nil
 }
 
 // Mode is the mode of the client's key. Give it to the Webhook, so events of the

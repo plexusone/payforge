@@ -34,6 +34,10 @@ const (
 	// spec's amount, currency or interval changed, and moves the lookup key to
 	// it. The old price stays for the subscribers already on it.
 	SyncReplacePrice SyncKind = "replace_price"
+	// SyncCreatePortal and SyncUpdatePortal are the app's own customer portal
+	// configuration.
+	SyncCreatePortal SyncKind = "create_portal"
+	SyncUpdatePortal SyncKind = "update_portal"
 	SyncUnchanged    SyncKind = "unchanged"
 )
 
@@ -70,7 +74,11 @@ func ProductID(key string) string {
 
 // Sync makes the Stripe account hold what the spec describes: a product per
 // priced plan and per fixed one-time product, and a price per interval found by
-// its lookup key.
+// its lookup key. Unless Config.Portal.Dashboard is set, it also keeps a customer
+// portal configuration of the app's own, which lets buyers switch between the
+// spec's self-serve plans, cancel at the end of the period, change their payment
+// method and see their invoices. An upgrade is invoiced at once; a downgrade or
+// a shorter interval waits for the end of the period.
 //
 // Sync is idempotent. It never deletes and never edits an amount: a price is
 // immutable at Stripe, so a changed amount creates a new price, moves the lookup
@@ -86,12 +94,29 @@ func (c *Client) Sync(ctx context.Context, dryRun bool) (SyncReport, error) {
 			return report, err
 		}
 	}
+	prices := map[string]string{}
 	for _, p := range want.Prices {
-		if err := c.syncPrice(ctx, p, dryRun, &report); err != nil {
+		id, err := c.syncPrice(ctx, p, dryRun, &report)
+		if err != nil {
 			return report, err
 		}
+		prices[p.LookupKey] = id
+	}
+	if err := c.syncPortal(ctx, prices, dryRun, &report); err != nil {
+		return report, err
 	}
 	return report, nil
+}
+
+// isSetup reports an error that is about what the account holds, rather than
+// about reaching it.
+func isSetup(err error) bool {
+	for _, target := range []error{ErrForeign, ErrArchived, ErrDeleted, ErrPortal, ErrPortalDuplicate} {
+		if errors.Is(err, target) {
+			return true
+		}
+	}
+	return false
 }
 
 func isMissing(err error) bool {
@@ -168,7 +193,8 @@ func taxCodeOf(p *stripesdk.Product) string {
 	return p.TaxCode.ID
 }
 
-func (c *Client) syncPrice(ctx context.Context, p payforge.ProviderPrice, dryRun bool, r *SyncReport) error {
+// syncPrice returns the price's ID, empty when a dry run would create it.
+func (c *Client) syncPrice(ctx context.Context, p payforge.ProviderPrice, dryRun bool, r *SyncReport) (string, error) {
 	var have *stripesdk.Price
 	for pr, err := range c.sc.V1Prices.List(ctx, &stripesdk.PriceListParams{
 		Active:     stripesdk.Bool(true),
@@ -176,7 +202,7 @@ func (c *Client) syncPrice(ctx context.Context, p payforge.ProviderPrice, dryRun
 		ListParams: stripesdk.ListParams{Limit: stripesdk.Int64(1)},
 	}).All(ctx) {
 		if err != nil {
-			return fmt.Errorf("stripe: read price %s: %w", p.LookupKey, err)
+			return "", fmt.Errorf("stripe: read price %s: %w", p.LookupKey, err)
 		}
 		have = pr
 		break
@@ -185,17 +211,17 @@ func (c *Client) syncPrice(ctx context.Context, p payforge.ProviderPrice, dryRun
 	kind, detail := SyncCreatePrice, describe(p)
 	if have != nil {
 		if app := have.Metadata[payforge.MetaApp]; app != "" && app != c.spec.App {
-			return fmt.Errorf("%w: price %s is for %q", ErrForeign, p.LookupKey, app)
+			return "", fmt.Errorf("%w: price %s is for %q", ErrForeign, p.LookupKey, app)
 		}
 		if same(have, p, productID) {
 			r.Actions = append(r.Actions, SyncAction{Kind: SyncUnchanged, Key: p.LookupKey})
-			return nil
+			return have.ID, nil
 		}
 		kind, detail = SyncReplacePrice, describePrice(have)+" to "+describe(p)
 	}
 	r.Actions = append(r.Actions, SyncAction{Kind: kind, Key: p.LookupKey, Detail: detail})
 	if dryRun {
-		return nil
+		return "", nil
 	}
 	params := &stripesdk.PriceCreateParams{
 		Currency:          stripesdk.String(p.Currency),
@@ -216,10 +242,11 @@ func (c *Client) syncPrice(ctx context.Context, p payforge.ProviderPrice, dryRun
 		held = have.ID
 	}
 	params.SetIdempotencyKey(idemKey("price", p.LookupKey, p.Currency, fmt.Sprint(p.AmountCents), string(p.Interval), productID, held))
-	if _, err := c.sc.V1Prices.Create(ctx, params); err != nil {
-		return fmt.Errorf("stripe: create price %s: %w", p.LookupKey, err)
+	made, err := c.sc.V1Prices.Create(ctx, params)
+	if err != nil {
+		return "", fmt.Errorf("stripe: create price %s: %w", p.LookupKey, err)
 	}
-	return nil
+	return made.ID, nil
 }
 
 // same reports whether an existing price already is what the spec wants. A price

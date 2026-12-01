@@ -37,6 +37,8 @@ func emptyStripe(t *testing.T) *httptest.Server {
 		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/products/"):
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(`{"error":{"type":"invalid_request_error","code":"resource_missing","message":"No such product"}}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/billing_portal/configurations":
+			_, _ = w.Write([]byte(`{"object":"list","url":"/v1/billing_portal/configurations","has_more":false,"data":[]}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/prices":
 			_, _ = w.Write([]byte(`{"object":"list","url":"/v1/prices","has_more":false,"data":[]}`))
 		default:
@@ -55,7 +57,7 @@ func TestADryRunShowsWhatWouldBeCreatedAndWritesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := out.String()
-	for _, want := range []string{"create_product", "create_price", "taskboard/plus/month", "dry run: nothing was written"} {
+	for _, want := range []string{"create_product", "create_price", "taskboard/plus/month", "create_portal", "dry run: nothing was written"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("output lacks %q:\n%s", want, got)
 		}

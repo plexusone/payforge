@@ -143,6 +143,12 @@ var kinds = map[string]payforge.EventKind{
 	"customer.subscription.created":            payforge.EventSubscriptionCreated,
 	"customer.subscription.updated":            payforge.EventSubscriptionUpdated,
 	"customer.subscription.deleted":            payforge.EventSubscriptionEnded,
+	"subscription_schedule.created":            payforge.EventScheduleChanged,
+	"subscription_schedule.updated":            payforge.EventScheduleChanged,
+	"subscription_schedule.released":           payforge.EventScheduleChanged,
+	"subscription_schedule.canceled":           payforge.EventScheduleChanged,
+	"subscription_schedule.completed":          payforge.EventScheduleChanged,
+	"subscription_schedule.aborted":            payforge.EventScheduleChanged,
 	"invoice.paid":                             payforge.EventInvoicePaid,
 	"invoice.payment_failed":                   payforge.EventInvoiceFailed,
 	"account.updated":                          payforge.EventAccountUpdated,
@@ -176,6 +182,7 @@ type rawItem struct {
 		LookupKey string `json:"lookup_key"`
 	} `json:"price"`
 	CurrentPeriodEnd int64 `json:"current_period_end"`
+	Quantity         int64 `json:"quantity"`
 }
 
 type rawObject struct {
@@ -186,8 +193,10 @@ type rawObject struct {
 	// subscription
 	Status            string `json:"status"`
 	CancelAtPeriodEnd bool   `json:"cancel_at_period_end"`
+	CancelAt          int64  `json:"cancel_at"`
 	CurrentPeriodEnd  int64  `json:"current_period_end"`
 	TrialEnd          int64  `json:"trial_end"`
+	Schedule          ref    `json:"schedule"`
 	Items             struct {
 		Data []rawItem `json:"data"`
 	} `json:"items"`
@@ -275,9 +284,11 @@ func (w Webhook) fill(out *payforge.Event, raw json.RawMessage) error {
 		s := &payforge.SubscriptionState{
 			ID: o.ID, Status: o.Status, CancelAtPeriodEnd: o.CancelAtPeriodEnd,
 			PeriodEnd: unix(o.CurrentPeriodEnd), TrialEnd: unix(o.TrialEnd), Metadata: out.Metadata,
+			// The event names a schedule without saying what it will do.
+			CancelAt: unix(o.CancelAt), UpcomingUnknown: o.Schedule != "",
 		}
 		for _, it := range o.Items.Data {
-			s.Items = append(s.Items, payforge.SubscriptionItem{PriceID: it.Price.ID, LookupKey: it.Price.LookupKey})
+			s.Items = append(s.Items, payforge.SubscriptionItem{PriceID: it.Price.ID, LookupKey: it.Price.LookupKey, Quantity: it.Quantity})
 			// Newer API versions put the period on the items, not the subscription.
 			if end := unix(it.CurrentPeriodEnd); o.CurrentPeriodEnd == 0 && end.After(s.PeriodEnd) {
 				s.PeriodEnd = end

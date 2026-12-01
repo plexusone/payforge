@@ -5,6 +5,8 @@ import (
 	"errors"
 	"sync"
 	"time"
+
+	"github.com/plexusone/systemspec-pricingpackaging/pricingspec"
 )
 
 // ErrNotFound is returned by a Store lookup that finds nothing.
@@ -31,11 +33,21 @@ type Entitlement struct {
 	// SubscribedPlan is the plan of the subscription behind this, even when it
 	// no longer grants; empty when the account has none.
 	SubscribedPlan string
+	// Interval is how that subscription is billed, empty when it is not known.
+	Interval pricingspec.Interval
 	// Status is that subscription's status, empty with none.
 	Status string
 	// ValidUntil is the end of the paid period, zero when the provider did not
 	// say. It is information; the status decides whether the plan is granted.
-	ValidUntil     time.Time
+	ValidUntil time.Time
+	// Next is what is set to happen to the subscription, such as ending after a
+	// cancellation. Like the rest it is the whole current state: a Next of
+	// NextNothing means that nothing is, so a sink that keeps it clears it.
+	Next Next
+	// NextUnknown is true when a scheduled change could not be read, because the
+	// key may not read schedules. Next then holds what could be read. A sink that
+	// keeps Next leaves the one it has when Next is NextNothing.
+	NextUnknown    bool
 	SubscriptionID string
 	CustomerID     string
 	Origin         Origin
@@ -282,6 +294,9 @@ func NewMemorySink() *MemorySink { return &MemorySink{current: map[string]Entitl
 func (m *MemorySink) Apply(_ context.Context, e Entitlement) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if old, ok := m.current[e.Subject]; ok && e.NextUnknown && e.Next.Kind == NextNothing {
+		e.Next = old.Next
+	}
 	m.current[e.Subject] = e
 	m.history = append(m.history, e)
 	return nil

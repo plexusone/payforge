@@ -60,6 +60,12 @@ type fake struct {
 	// openSessions are the customer's open checkout sessions, listed by GET and
 	// removed when expired.
 	openSessions []map[string]any
+	// schedules holds subscription schedules by ID; a missing one answers 404.
+	schedules map[string]map[string]any
+	// portals are the account's portal configurations, and endpoints its webhook
+	// endpoints.
+	portals   []map[string]any
+	endpoints []map[string]any
 	// fail makes the named "METHOD path" answer with a Stripe error.
 	fail map[string]int
 }
@@ -68,7 +74,7 @@ func newFake(t *testing.T) (*fake, *httptest.Server) {
 	t.Helper()
 	f := &fake{t: t, prices: map[string]string{}, fail: map[string]int{},
 		products: map[string]map[string]any{}, priceObjs: map[string]map[string]any{},
-		accounts: map[string]map[string]any{}}
+		accounts: map[string]map[string]any{}, schedules: map[string]map[string]any{}}
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
 	return f, srv
@@ -189,6 +195,27 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	if id, ok := strings.CutPrefix(r.URL.Path, "/v1/subscription_schedules/"); ok && r.Method == "GET" {
+		sched, ok := f.schedules[id]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":{"type":"invalid_request_error","code":"resource_missing","message":"No such schedule"}}`))
+			return
+		}
+		_ = json.NewEncoder(w).Encode(sched)
+		return
+	}
+	if id, ok := strings.CutPrefix(r.URL.Path, "/v1/billing_portal/configurations/"); ok && r.Method == "POST" {
+		for _, p := range f.portals {
+			if p["id"] == id {
+				f.setPortal(p, r.PostForm)
+				_ = json.NewEncoder(w).Encode(f.shownPortal(p, false))
+				return
+			}
+		}
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, "/v1/accounts/") && r.Method == "GET" {
 		acct, ok := f.accounts[strings.TrimPrefix(r.URL.Path, "/v1/accounts/")]
 		if !ok {
@@ -264,7 +291,32 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"id":"cs_test_1","object":"checkout.session","url":"https://checkout.example/cs_test_1"}`))
 	case "GET /v1/checkout/sessions":
 		list("/v1/checkout/sessions", f.openSessions)
+	case "GET /v1/subscription_schedules":
+		list("/v1/subscription_schedules", nil)
+	case "GET /v1/webhook_endpoints":
+		list("/v1/webhook_endpoints", f.endpoints)
+	case "GET /v1/billing_portal/configurations":
+		data := make([]map[string]any, 0, len(f.portals))
+		for _, p := range f.portals {
+			if a := form["active"]; a == "" || (a == "true") == (p["active"] == true) {
+				data = append(data, f.shownPortal(p, form["expand[0]"] == "data.features.subscription_update.products"))
+			}
+		}
+		list("/v1/billing_portal/configurations", data)
+	case "POST /v1/billing_portal/configurations":
+		p := map[string]any{"id": fmt.Sprintf("bpc_%d", len(f.portals)+1), "object": "billing_portal.configuration", "active": true}
+		f.setPortal(p, r.PostForm)
+		f.defaultQuantities(p)
+		f.portals = append(f.portals, p)
+		_ = json.NewEncoder(w).Encode(f.shownPortal(p, false))
 	case "POST /v1/billing_portal/sessions":
+		for _, p := range f.portals {
+			if p["id"] == form["configuration"] && p["active"] != true {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"error":{"type":"invalid_request_error","message":"The configuration is not active"}}`))
+				return
+			}
+		}
 		_, _ = w.Write([]byte(`{"id":"bps_1","object":"billing_portal.session","url":"https://portal.example/bps_1"}`))
 	default:
 		f.t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
@@ -318,4 +370,105 @@ func newClient(t *testing.T, spec *pricingspec.Spec, srv *httptest.Server) *stri
 		t.Fatal(err)
 	}
 	return c
+}
+
+// setPortal applies a form's nested keys, such as features[invoice_history][enabled],
+// to a portal configuration. A list is replaced whole, and an empty value unsets.
+func (f *fake) setPortal(p map[string]any, form map[string][]string) {
+	reset := map[string]bool{}
+	for k, vs := range form {
+		if strings.HasPrefix(k, "expand") {
+			continue
+		}
+		path := strings.Split(strings.ReplaceAll(k, "]", ""), "[")
+		// A list's first mention in a request drops what it held.
+		for i, seg := range path {
+			if _, err := strconv.Atoi(seg); err != nil {
+				continue
+			}
+			if at := strings.Join(path[:i], "."); !reset[at] {
+				reset[at] = true
+				node := p
+				for _, s := range path[:i] {
+					next, ok := node[s].(map[string]any)
+					if !ok {
+						next = map[string]any{}
+						node[s] = next
+					}
+					node = next
+				}
+				for s := range node {
+					delete(node, s)
+				}
+			}
+			break
+		}
+		node := p
+		for _, s := range path[:len(path)-1] {
+			next, ok := node[s].(map[string]any)
+			if !ok {
+				next = map[string]any{}
+				node[s] = next
+			}
+			node = next
+		}
+		last := path[len(path)-1]
+		switch vs[0] {
+		case "true", "false":
+			node[last] = vs[0] == "true"
+		case "":
+			node[last] = nil
+		default:
+			node[last] = vs[0]
+		}
+	}
+}
+
+// shownPortal is a configuration as a list shows it: numbered keys are lists, and
+// the products are there only when expanded.
+func (f *fake) shownPortal(p map[string]any, products bool) map[string]any {
+	var show func(v any) any
+	show = func(v any) any {
+		m, ok := v.(map[string]any)
+		if !ok {
+			return v
+		}
+		if _, isList := m["0"]; isList {
+			out := make([]any, len(m))
+			for k, e := range m {
+				i, err := strconv.Atoi(k)
+				if err != nil || i >= len(out) {
+					f.t.Errorf("portal list key %q", k)
+					continue
+				}
+				out[i] = show(e)
+			}
+			return out
+		}
+		out := map[string]any{}
+		for k, e := range m {
+			out[k] = show(e)
+		}
+		return out
+	}
+	out, _ := show(p).(map[string]any)
+	if feats, ok := out["features"].(map[string]any); ok && !products {
+		if upd, ok := feats["subscription_update"].(map[string]any); ok {
+			delete(upd, "products")
+		}
+	}
+	return out
+}
+
+// defaultQuantities lets buyers change the quantity of a product whose creation
+// did not say, so a sync that leaves it out does not read back as it was made.
+func (f *fake) defaultQuantities(p map[string]any) {
+	feats, _ := p["features"].(map[string]any)
+	upd, _ := feats["subscription_update"].(map[string]any)
+	products, _ := upd["products"].(map[string]any)
+	for _, v := range products {
+		if prod, ok := v.(map[string]any); ok && prod["adjustable_quantity"] == nil {
+			prod["adjustable_quantity"] = map[string]any{"enabled": true}
+		}
+	}
 }

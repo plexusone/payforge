@@ -31,6 +31,10 @@ const (
 	EventSubscriptionCreated EventKind = "subscription_created"
 	EventSubscriptionUpdated EventKind = "subscription_updated"
 	EventSubscriptionEnded   EventKind = "subscription_ended"
+	// EventScheduleChanged is a scheduled change to a subscription being made,
+	// altered, dropped or done. It carries no state of its own: the lifecycle
+	// reads the account's subscriptions from the provider.
+	EventScheduleChanged EventKind = "schedule_changed"
 	// EventInvoicePaid and EventInvoiceFailed report a renewal's payment.
 	EventInvoicePaid   EventKind = "invoice_paid"
 	EventInvoiceFailed EventKind = "invoice_failed"
@@ -106,7 +110,16 @@ type SubscriptionState struct {
 	// PeriodEnd is the end of the paid period; zero when the event did not say.
 	PeriodEnd         time.Time
 	CancelAtPeriodEnd bool
-	TrialEnd          time.Time
+	// CancelAt is when the subscription is set to end, zero when it is not or
+	// only CancelAtPeriodEnd says so. Stripe's flexible billing mode records a
+	// cancellation here, with CancelAtPeriodEnd false.
+	CancelAt time.Time
+	TrialEnd time.Time
+	// Upcoming is the next change the provider has scheduled, nil without one.
+	Upcoming *UpcomingChange
+	// UpcomingUnknown is true when there may be a scheduled change that could
+	// not be read.
+	UpcomingUnknown bool
 	// Metadata is a copy of the subscription's metadata, which names the plan
 	// when its price carries no lookup key.
 	Metadata map[string]string
@@ -118,6 +131,8 @@ type SubscriptionItem struct {
 	// LookupKey is the price's lookup key, which names the plan and interval
 	// for a price payforge synced.
 	LookupKey string
+	// Quantity is zero when the provider did not say.
+	Quantity int64
 }
 
 // InvoiceResult is a renewal's invoice.
