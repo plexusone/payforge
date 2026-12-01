@@ -714,6 +714,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../releases/v0.2.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    v0.2.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../releases/v0.1.1/" class="md-nav__link">
         
   
@@ -895,6 +923,9 @@ reading of Stripe. These have not been confirmed against Stripe's test mode:</p>
 <li>That a trial that ends without a card emits <code>customer.subscription.deleted</code>.</li>
 <li>How long Customer Search lags a creation.</li>
 <li>That <code>transfer_lookup_key</code> moves a key off an archived price.</li>
+<li>Managed Payments: that an account without it accepts <code>managed_payments[enabled]</code>
+  set to false, the error of one that is not activated, plan changes and
+  proration in the portal, and the events of a refund by Link.</li>
 </ul>
 <p>An opt-in live test exists for these (<code>stripe/live_test.go</code>) and has <strong>not been
 run yet</strong>. See <a href="#running-the-live-test">Running the live test</a>.</p>
@@ -911,6 +942,7 @@ run yet</strong>. See <a href="#running-the-live-test">Running the live test</a>
   paid later. One-time purchases are not limited.</li>
 <li><strong>One Stripe API call per subscription event, and per sale</strong>, to read the
   provider's current state. That is the price of order not mattering.</li>
+<li><strong>One tax code per spec.</strong> Every product has <code>Config.TaxCode</code>.</li>
 <li><strong>Cross-border sellers</strong> are not supported; see
   <a href="../marketplace/#sellers-outside-your-stripe-region">marketplaces</a>.</li>
 <li><strong>A changed customer email inside a day</strong> can create a second customer when

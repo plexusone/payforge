@@ -498,6 +498,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#who-sells" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who sells
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#buying-something-once" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -747,6 +758,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../releases/v0.2.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    v0.2.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../releases/v0.1.1/" class="md-nav__link">
         
   
@@ -891,6 +930,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#who-sells" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who sells
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#buying-something-once" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1016,14 +1066,89 @@ ID, but need not.</p>
 </ul>
 <p>Paying does <strong>not</strong> change the account's plan by itself. The plan changes when
 the subscription's webhook arrives; see <a href="../lifecycle/">the lifecycle</a>.</p>
+<h2 id="who-sells">Who sells<a class="headerlink" href="#who-sells" title="Permanent link">&para;</a></h2>
+<p><code>stripe.Config.Seller</code> says who the buyer buys from.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>SellerStripe</code> (default)</th>
+<th><code>SellerSelf</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Merchant of record</td>
+<td>Stripe, as Link</td>
+<td>The account's owner</td>
+</tr>
+<tr>
+<td>Sales tax, VAT, GST</td>
+<td>Stripe collects and remits</td>
+<td>Yours</td>
+</tr>
+<tr>
+<td>Fraud and disputes</td>
+<td>Stripe handles; the dispute fee is yours</td>
+<td>Yours</td>
+</tr>
+<tr>
+<td>Fee</td>
+<td>Processing, and Managed Payments' fee</td>
+<td>Processing</td>
+</tr>
+<tr>
+<td>Receipts and statement</td>
+<td>From Link, <code>LINK.COM*</code> and your name</td>
+<td>Yours</td>
+</tr>
+<tr>
+<td>Sells</td>
+<td>Digital products</td>
+<td>Anything Stripe allows</td>
+</tr>
+<tr>
+<td>Connect marketplaces</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>Config.TaxCode</code></td>
+<td>Required</td>
+<td>Optional</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nx">client</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">stripe</span><span class="p">.</span><span class="nx">New</span><span class="p">(</span><span class="nx">spec</span><span class="p">,</span><span class="w"> </span><span class="nx">stripe</span><span class="p">.</span><span class="nx">Config</span><span class="p">{</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="nx">SecretKey</span><span class="p">:</span><span class="w">       </span><span class="nx">key</span><span class="p">,</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nx">AllowedURLHosts</span><span class="p">:</span><span class="w"> </span><span class="nx">hosts</span><span class="p">,</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="nx">TaxCode</span><span class="p">:</span><span class="w">         </span><span class="s">&quot;txcd_10103000&quot;</span><span class="p">,</span><span class="w"> </span><span class="c1">// software as a service, personal use</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="p">})</span>
+</code></pre></div>
+<ul>
+<li><strong>The tax code is a tax classification, so it is yours to choose.</strong> Stripe
+  lists the codes, and which are eligible for Managed Payments. One code covers
+  everything the spec sells.</li>
+<li><strong>Run a sync after setting it.</strong> Stripe refuses to sell a product without one
+  through Managed Payments.</li>
+<li><strong>Managed Payments needs activating</strong> in the account, after Stripe's review.</li>
+<li><strong>Tax is added to the price</strong> by default, so a buyer pays more than the spec's
+  amount where tax applies. Say so on the pricing page.</li>
+<li><strong>Stripe may refund a buyer,</strong> and asks you first only sometimes. A refund does
+  not cancel the subscription.</li>
+<li><strong>Changing the seller affects new checkouts only.</strong> A subscription stays with
+  the seller it was bought from.</li>
+</ul>
+<p><code>stripe.New</code> refuses a seller that cannot work, and nothing falls back from one
+to the other: they differ in who owes the tax.</p>
 <h2 id="buying-something-once">Buying something once<a class="headerlink" href="#buying-something-once" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nx">sess</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">client</span><span class="p">.</span><span class="nx">CheckoutProduct</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="nx">payforge</span><span class="p">.</span><span class="nx">ProductCheckout</span><span class="p">{</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="nx">Subject</span><span class="p">:</span><span class="w">     </span><span class="nx">subject</span><span class="p">,</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nx">Product</span><span class="p">:</span><span class="w">     </span><span class="s">&quot;sample_pack&quot;</span><span class="p">,</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="nx">Reference</span><span class="p">:</span><span class="w">   </span><span class="s">&quot;order-8841&quot;</span><span class="p">,</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="nx">SuccessURL</span><span class="p">:</span><span class="w">  </span><span class="nx">okURL</span><span class="p">,</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="nx">CancelURL</span><span class="p">:</span><span class="w">   </span><span class="nx">cancelURL</span><span class="p">,</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="p">})</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nx">sess</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">client</span><span class="p">.</span><span class="nx">CheckoutProduct</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="nx">payforge</span><span class="p">.</span><span class="nx">ProductCheckout</span><span class="p">{</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="nx">Subject</span><span class="p">:</span><span class="w">     </span><span class="nx">subject</span><span class="p">,</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nx">Product</span><span class="p">:</span><span class="w">     </span><span class="s">&quot;sample_pack&quot;</span><span class="p">,</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nx">Reference</span><span class="p">:</span><span class="w">   </span><span class="s">&quot;order-8841&quot;</span><span class="p">,</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="nx">SuccessURL</span><span class="p">:</span><span class="w">  </span><span class="nx">okURL</span><span class="p">,</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="nx">CancelURL</span><span class="p">:</span><span class="w">   </span><span class="nx">cancelURL</span><span class="p">,</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="p">})</span>
 </code></pre></div>
 <p>A fixed-price product is sold at its synced price, and giving an <code>AmountCents</code>
 is <code>ErrAmountNotAllowed</code>. A seller-set product needs <code>AmountCents</code> at or above
@@ -1031,7 +1156,7 @@ the product's minimum (<code>ErrBelowMinimum</code>). Set <code>Reference</code>
 retrying with the same reference returns the same session, so a double click does
 not make two.</p>
 <h2 id="the-customer-portal">The customer portal<a class="headerlink" href="#the-customer-portal" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nx">url</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">client</span><span class="p">.</span><span class="nx">Portal</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="nx">customerID</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;https://app.example.com/billing&quot;</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nx">url</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">client</span><span class="p">.</span><span class="nx">Portal</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="nx">customerID</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;https://app.example.com/billing&quot;</span><span class="p">)</span>
 </code></pre></div>
 <p>The portal is where a buyer updates a card, changes plan and cancels. Configure
 which of those it allows in the Stripe dashboard. Changes made there come back as
