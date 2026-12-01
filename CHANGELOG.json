@@ -10,6 +10,60 @@
   ],
   "releases": [
     {
+      "version": "v0.3.0",
+      "date": "2026-12-01",
+      "highlights": [
+        {
+          "description": "Says when a subscription is set to end or change, keeps the customer portal from the spec, and checks that an account is set up"
+        }
+      ],
+      "upgradeGuide": [
+        {
+          "description": "Subscribe the webhook endpoint to the `subscription_schedule.*` events, give a restricted key read access to subscription schedules, and run a sync. Portal sessions then use the app's own configuration; set `Config.Portal.Dashboard` to keep the dashboard's"
+        },
+        {
+          "description": "`Entitlement`, `SubscriptionState` and `SubscriptionItem` have new fields, and `EventKind` and `SyncKind` new values"
+        }
+      ],
+      "added": [
+        {
+          "description": "`Entitlement.Next`, `NextUnknown` and `Interval`: that a subscription ends or changes, when and to what"
+        },
+        {
+          "description": "`EventScheduleChanged`, and reading a subscription's schedule"
+        },
+        {
+          "description": "A portal configuration of the app's own, kept by a sync, with `Config.Portal`, `ErrPortal` and `ErrPortalDuplicate`"
+        },
+        {
+          "description": "`Client.Check` and `WebhookEvents`"
+        },
+        {
+          "description": "`payforgetest.Next`, which checks a sink that keeps what is next"
+        }
+      ],
+      "changed": [
+        {
+          "description": "`Client.Portal` opens the app's portal configuration once a sync has made it"
+        }
+      ],
+      "fixed": [
+        {
+          "description": "A cancellation in Stripe's flexible billing mode, recorded in `cancel_at`, was not read"
+        }
+      ],
+      "documentation": [
+        {
+          "description": "What happens next, the portal's settings, checking an account, and the permissions a restricted key needs"
+        }
+      ],
+      "tests": [
+        {
+          "description": "What is next for each kind of change and order of events, schedules as Stripe returns them, the portal's creation and repair, and each thing a check reports"
+        }
+      ]
+    },
+    {
       "version": "v0.2.0",
       "date": "2026-11-30",
       "highlights": [
