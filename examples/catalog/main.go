@@ -47,7 +47,7 @@ func run(ctx context.Context, path, key string, apply bool, apiURL string, out i
 		fmt.Fprintln(out, "no STRIPE_SECRET_KEY: free mode, nothing to sync")
 		return nil
 	}
-	c, err := stripe.New(spec, stripe.Config{SecretKey: key, APIURL: apiURL})
+	c, err := stripe.New(spec, stripe.Config{SecretKey: key, APIURL: apiURL, Seller: stripe.SellerSelf})
 	if err != nil {
 		return err
 	}

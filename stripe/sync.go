@@ -111,7 +111,12 @@ func (c *Client) syncProduct(ctx context.Context, p payforge.ProviderProduct, dr
 			return nil
 		}
 		params := &stripesdk.ProductCreateParams{ID: stripesdk.String(id), Name: stripesdk.String(p.Name), Metadata: p.Metadata}
-		params.SetIdempotencyKey("product-" + id)
+		key := "product-" + id
+		if c.taxCode != "" {
+			params.TaxCode = stripesdk.String(c.taxCode)
+			key += "-" + c.taxCode
+		}
+		params.SetIdempotencyKey(key)
 		if _, err := c.sc.V1Products.Create(ctx, params); err != nil {
 			return fmt.Errorf("stripe: create product %s: %w", p.Key, err)
 		}
@@ -132,6 +137,10 @@ func (c *Client) syncProduct(ctx context.Context, p payforge.ProviderProduct, dr
 		upd.Name = stripesdk.String(p.Name)
 		detail = append(detail, fmt.Sprintf("name %q to %q", have.Name, p.Name))
 	}
+	if have := taxCodeOf(have); c.taxCode != "" && have != c.taxCode {
+		upd.TaxCode = stripesdk.String(c.taxCode)
+		detail = append(detail, fmt.Sprintf("tax code %q to %q", have, c.taxCode))
+	}
 	for k, v := range p.Metadata {
 		if have.Metadata[k] != v {
 			upd.AddMetadata(k, v)
@@ -150,6 +159,13 @@ func (c *Client) syncProduct(ctx context.Context, p payforge.ProviderProduct, dr
 		return fmt.Errorf("stripe: update product %s: %w", p.Key, err)
 	}
 	return nil
+}
+
+func taxCodeOf(p *stripesdk.Product) string {
+	if p.TaxCode == nil {
+		return ""
+	}
+	return p.TaxCode.ID
 }
 
 func (c *Client) syncPrice(ctx context.Context, p payforge.ProviderPrice, dryRun bool, r *SyncReport) error {

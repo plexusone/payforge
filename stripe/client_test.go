@@ -24,15 +24,15 @@ func planIn(plan string) payforge.PlanCheckout {
 
 func TestNewRequiresAKeyAndAValidSpec(t *testing.T) {
 	spec := load(t, "subscription-tool.json")
-	if _, err := stripe.New(spec, stripe.Config{}); !errors.Is(err, payforge.ErrNotConfigured) {
+	if _, err := stripe.New(spec, stripe.Config{Seller: stripe.SellerSelf}); !errors.Is(err, payforge.ErrNotConfigured) {
 		t.Fatalf("no key: %v", err)
 	}
-	if _, err := stripe.New(nil, stripe.Config{SecretKey: secretKey}); err == nil {
+	if _, err := stripe.New(nil, stripe.Config{Seller: stripe.SellerSelf, SecretKey: secretKey}); err == nil {
 		t.Fatal("nil spec accepted")
 	}
 	bad := *spec
 	bad.DefaultPlan = "nope"
-	if _, err := stripe.New(&bad, stripe.Config{SecretKey: secretKey}); err == nil || strings.Contains(err.Error(), secretKey) {
+	if _, err := stripe.New(&bad, stripe.Config{Seller: stripe.SellerSelf, SecretKey: secretKey}); err == nil || strings.Contains(err.Error(), secretKey) {
 		t.Fatalf("invalid spec: %v", err)
 	}
 }

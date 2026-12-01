@@ -43,6 +43,16 @@ type Config struct {
 	// same key the lifecycle uses, so two checkouts for one subject made at once
 	// by different processes run in turn. See CheckoutPlan.
 	Locker payforge.Locker
+	// Seller is who sells to the buyer. The default is SellerStripe, Stripe
+	// Managed Payments. Changing it affects new checkouts only: a subscription
+	// stays with the seller it was bought from.
+	Seller Seller
+	// TaxCode is the Stripe tax code of everything the spec sells, such as
+	// txcd_10103000 (software as a service, personal use). Sync sets it on each
+	// product. Required with SellerStripe, where it must be one Stripe marks as
+	// eligible for Managed Payments; optional with SellerSelf, where empty leaves
+	// products' tax codes alone.
+	TaxCode string
 	// MaxNetworkRetries is how often the library retries a request that failed
 	// for a transient reason. The library's retries reuse the idempotency key.
 	// Zero uses the library's default of 2.
@@ -56,14 +66,18 @@ type Client struct {
 	hosts  map[string]bool
 	mode   Mode
 	locker payforge.Locker
+
+	seller  Seller
+	taxCode string
 }
 
 var _ payforge.Billing = (*Client)(nil)
 
 // New returns a Client. It fails with payforge.ErrNotConfigured when there is no
 // secret key, so a host that reaches this point without one is in free mode and
-// should use payforge.Disabled, and with the spec's errors when the spec is
-// invalid.
+// should use payforge.Disabled, with the spec's errors when the spec is
+// invalid, and with ErrUnknownSeller, ErrTaxCode or ErrSellerMarketplace when
+// the seller cannot work.
 func New(spec *pricingspec.Spec, cfg Config) (*Client, error) {
 	if cfg.SecretKey == "" {
 		return nil, payforge.ErrNotConfigured
@@ -73,6 +87,10 @@ func New(spec *pricingspec.Spec, cfg Config) (*Client, error) {
 	}
 	for _, is := range spec.Validate() {
 		return nil, fmt.Errorf("stripe: invalid pricing spec: %s", is.Message)
+	}
+	seller, err := checkSeller(spec, cfg)
+	if err != nil {
+		return nil, err
 	}
 	bc := &stripesdk.BackendConfig{
 		HTTPClient: cfg.HTTPClient,
@@ -102,7 +120,7 @@ func New(spec *pricingspec.Spec, cfg Config) (*Client, error) {
 			}
 		}
 	}
-	return &Client{spec: spec, hosts: hosts, mode: mode, locker: cfg.Locker, sc: stripesdk.NewClient(cfg.SecretKey, stripesdk.WithBackends(stripesdk.NewBackendsWithConfig(bc)))}, nil
+	return &Client{spec: spec, hosts: hosts, mode: mode, locker: cfg.Locker, seller: seller, taxCode: cfg.TaxCode, sc: stripesdk.NewClient(cfg.SecretKey, stripesdk.WithBackends(stripesdk.NewBackendsWithConfig(bc)))}, nil
 }
 
 // Mode is the mode of the client's key. Give it to the Webhook, so events of the

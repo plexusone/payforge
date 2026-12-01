@@ -161,6 +161,9 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 			if v, has := form["name"]; has {
 				prod["name"] = v
 			}
+			if v, has := form["tax_code"]; has {
+				prod["tax_code"] = v
+			}
 			meta, _ := prod["metadata"].(map[string]any)
 			for k, v := range form {
 				if strings.HasPrefix(k, "metadata[") {
@@ -209,6 +212,9 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		f.products[form["id"]] = map[string]any{"id": form["id"], "object": "product", "name": form["name"], "active": true, "metadata": meta}
+		if v, has := form["tax_code"]; has {
+			f.products[form["id"]]["tax_code"] = v
+		}
 		_ = json.NewEncoder(w).Encode(f.products[form["id"]])
 	case "POST /v1/prices":
 		f.nextPrice++
@@ -307,7 +313,7 @@ func load(t *testing.T, name string) *pricingspec.Spec {
 
 func newClient(t *testing.T, spec *pricingspec.Spec, srv *httptest.Server) *stripe.Client {
 	t.Helper()
-	c, err := stripe.New(spec, stripe.Config{SecretKey: secretKey, APIURL: srv.URL, AllowedURLHosts: testHosts})
+	c, err := stripe.New(spec, stripe.Config{SecretKey: secretKey, APIURL: srv.URL, AllowedURLHosts: testHosts, Seller: stripe.SellerSelf})
 	if err != nil {
 		t.Fatal(err)
 	}

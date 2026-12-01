@@ -101,7 +101,7 @@ func TestURLsAreHttpsUnlessLocalAndCanBeLimitedToHosts(t *testing.T) {
 	f.prices["taskboard/plus/month"] = "price_plus_m"
 	spec := load(t, "subscription-tool.json")
 	open := newClient(t, spec, srv)
-	limited, err := stripe.New(spec, stripe.Config{SecretKey: secretKey, APIURL: srv.URL, AllowedURLHosts: []string{"App.Example.com"}})
+	limited, err := stripe.New(spec, stripe.Config{Seller: stripe.SellerSelf, SecretKey: secretKey, APIURL: srv.URL, AllowedURLHosts: []string{"App.Example.com"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestWithoutAllowedHostsOnlyLocalhostIsAccepted(t *testing.T) {
 	f, srv := newFake(t)
 	f.prices["taskboard/plus/month"] = "price_plus_m"
 	spec := load(t, "subscription-tool.json")
-	c, err := stripe.New(spec, stripe.Config{SecretKey: secretKey, APIURL: srv.URL})
+	c, err := stripe.New(spec, stripe.Config{Seller: stripe.SellerSelf, SecretKey: secretKey, APIURL: srv.URL})
 	if err != nil {
 		t.Fatalf("a client with no hosts can still be made, to sync: %v", err)
 	}
@@ -148,7 +148,7 @@ func TestWithoutAllowedHostsOnlyLocalhostIsAccepted(t *testing.T) {
 	if _, err := c.Portal(ctx, "cus_1", "https://evil.example.net/b"); !errors.Is(err, payforge.ErrInvalidURL) {
 		t.Fatalf("portal: %v", err)
 	}
-	m, err := stripe.New(load(t, "marketplace.json"), stripe.Config{SecretKey: secretKey, APIURL: srv.URL})
+	m, err := stripe.New(load(t, "marketplace.json"), stripe.Config{Seller: stripe.SellerSelf, SecretKey: secretKey, APIURL: srv.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestWithoutAllowedHostsOnlyLocalhostIsAccepted(t *testing.T) {
 		t.Fatalf("localhost with none allowed: %v", err)
 	}
 	for _, bad := range []string{"", " ", "*.example.com", "https://app.example.com", "app.example.com:443"} {
-		if _, err := stripe.New(spec, stripe.Config{SecretKey: secretKey, AllowedURLHosts: []string{bad}}); err == nil {
+		if _, err := stripe.New(spec, stripe.Config{Seller: stripe.SellerSelf, SecretKey: secretKey, AllowedURLHosts: []string{bad}}); err == nil {
 			t.Errorf("AllowedURLHosts %q was accepted", bad)
 		}
 	}
@@ -250,7 +250,7 @@ func TestAPlanCheckoutHoldsTheLockerPerSubject(t *testing.T) {
 	f, srv := newFake(t)
 	f.prices["taskboard/plus/month"] = "price_plus_m"
 	lk := &keyLocker{}
-	c, err := stripe.New(load(t, "subscription-tool.json"), stripe.Config{SecretKey: secretKey, APIURL: srv.URL, AllowedURLHosts: testHosts, Locker: lk})
+	c, err := stripe.New(load(t, "subscription-tool.json"), stripe.Config{Seller: stripe.SellerSelf, SecretKey: secretKey, APIURL: srv.URL, AllowedURLHosts: testHosts, Locker: lk})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,12 +371,12 @@ func TestALiveKeyNeverRedirectsToLoopback(t *testing.T) {
 	const liveKey = "sk_live_example"
 
 	for _, h := range []string{"localhost", "app.localhost", "app.localhost.", "LOCALHOST.", "127.0.0.1", "127.0.0.2"} {
-		if _, err := stripe.New(spec, stripe.Config{SecretKey: liveKey, APIURL: srv.URL, AllowedURLHosts: []string{"app.example.com", h}}); err == nil {
+		if _, err := stripe.New(spec, stripe.Config{Seller: stripe.SellerSelf, SecretKey: liveKey, APIURL: srv.URL, AllowedURLHosts: []string{"app.example.com", h}}); err == nil {
 			t.Errorf("a live key with %q allowed was accepted", h)
 		}
 	}
 
-	live, err := stripe.New(spec, stripe.Config{SecretKey: liveKey, APIURL: srv.URL, AllowedURLHosts: []string{"app.example.com"}})
+	live, err := stripe.New(spec, stripe.Config{Seller: stripe.SellerSelf, SecretKey: liveKey, APIURL: srv.URL, AllowedURLHosts: []string{"app.example.com"}})
 	if err != nil {
 		t.Fatal(err)
 	}

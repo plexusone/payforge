@@ -91,6 +91,7 @@ func (c *Client) CheckoutPlan(ctx context.Context, in payforge.PlanCheckout) (pa
 		// The subscription carries the same metadata, so its own events can
 		// be matched without the checkout session.
 		SubscriptionData: sub,
+		ManagedPayments:  c.managedPayments(),
 	}
 	if plan.TrialDays > 0 {
 		sub.TrialPeriodDays = stripesdk.Int64(int64(plan.TrialDays))
@@ -103,7 +104,8 @@ func (c *Client) CheckoutPlan(ctx context.Context, in payforge.PlanCheckout) (pa
 	}
 	// The sessions just expired are part of the key, so a repeat cannot replay
 	// the response of a session that has since been expired.
-	key := idemKey("plan", append([]string{c.spec.App, in.Subject.ID, plan.ID, string(in.Interval), price, in.SuccessURL, in.CancelURL}, expired...)...)
+	parts := append([]string{c.spec.App, in.Subject.ID, plan.ID, string(in.Interval), price, in.SuccessURL, in.CancelURL}, c.sellerKeyParts()...)
+	key := idemKey("plan", append(parts, expired...)...)
 	sess, err := c.createSession(ctx, params, key)
 	if err != nil {
 		return payforge.Session{}, fmt.Errorf("stripe: create plan checkout: %w", err)
@@ -233,10 +235,12 @@ func (c *Client) CheckoutProduct(ctx context.Context, in payforge.ProductCheckou
 		LineItems:         []*stripesdk.CheckoutSessionCreateLineItemParams{item},
 		Metadata:          meta,
 		PaymentIntentData: &stripesdk.CheckoutSessionCreatePaymentIntentDataParams{Metadata: meta},
+		ManagedPayments:   c.managedPayments(),
 	}
 	if in.Reference != "" {
 		parts := []string{c.spec.App, in.Subject.ID, product.ID, in.Reference,
 			fmt.Sprint(in.AmountCents), in.SuccessURL, in.CancelURL}
+		parts = append(parts, c.sellerKeyParts()...)
 		params.SetIdempotencyKey(idemKey("product", append(parts, lineKeyParts(item)...)...))
 	}
 	sess, err := c.sc.V1CheckoutSessions.Create(ctx, params)
@@ -271,6 +275,9 @@ func (c *Client) productLine(ctx context.Context, id string, amount int64) (*pri
 				Name:     stripesdk.String(product.Name),
 				Metadata: map[string]string{payforge.MetaApp: c.spec.App, payforge.MetaProduct: product.ID},
 			},
+		}
+		if c.taxCode != "" {
+			item.PriceData.ProductData.TaxCode = stripesdk.String(c.taxCode)
 		}
 		return product, item, nil
 	}
