@@ -543,6 +543,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-happens-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What happens next
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-ports" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -747,6 +758,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../releases/v0.3.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    v0.3.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../releases/v0.2.0/" class="md-nav__link">
         
   
@@ -901,6 +940,17 @@
     <span class="md-ellipsis">
       
         What grants a plan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-happens-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What happens next
       
     </span>
   </a>
@@ -1071,6 +1121,53 @@ plan.</p>
   taken from a connected account.</li>
 <li>With nothing that grants, the account is on the spec's default plan.</li>
 </ul>
+<h2 id="what-happens-next">What happens next<a class="headerlink" href="#what-happens-next" title="Permanent link">&para;</a></h2>
+<p><code>Entitlement.Next</code> says what is set to happen to the subscription, so you can
+tell people instead of showing a renewal date that is no longer true:</p>
+<table>
+<thead>
+<tr>
+<th><code>Next.Kind</code></th>
+<th>Meaning</th>
+<th><code>Plan</code> and <code>Interval</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NextNothing</code></td>
+<td>It renews, or there is none</td>
+<td>Empty</td>
+</tr>
+<tr>
+<td><code>NextEnds</code></td>
+<td>It ends at <code>At</code>, such as after a cancellation</td>
+<td>The plan the account will be on</td>
+</tr>
+<tr>
+<td><code>NextChanges</code></td>
+<td>It changes at <code>At</code>, such as a downgrade that waits for the period's end</td>
+<td>What it changes to, or empty when that is not one of the spec's plans, or only a quantity changes: say that it changes, not to what</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>It is information.</strong> What is granted follows the subscription's status alone,
+  so start nothing, such as a deletion period, from <code>Next</code>.</li>
+<li><strong>Show <code>Next.At</code>,</strong> which can differ from <code>ValidUntil</code>.</li>
+<li><strong>It is the whole current state.</strong> <code>NextNothing</code> clears what you stored, as
+  when a cancellation is undone. The exception is <code>NextUnknown</code> with
+  <code>NextNothing</code>: a schedule could not be read, so keep what you have.</li>
+<li>A cancellation is read from <code>cancel_at</code> and <code>cancel_at_period_end</code>. Stripe's
+  <code>flexible</code> billing mode uses only the first.</li>
+<li>A scheduled change is read from the subscription's schedule. <strong>Stripe sends
+  <code>customer.subscription.updated</code> before the schedule has its phases,</strong> so the
+  endpoint needs the schedules' own events too; <code>EventScheduleChanged</code> makes the
+  lifecycle read the subscription again. It needs <code>Provider</code>.</li>
+<li><strong>Canceling drops a downgrade that was waiting,</strong> and undoing the cancellation
+  does not bring it back. Say what the subscription renews at.</li>
+<li>A key that may not read schedules costs the announcement, never the plan.</li>
+</ul>
+<p><code>payforgetest.Next</code> checks a sink that keeps it.</p>
 <h2 id="the-ports">The ports<a class="headerlink" href="#the-ports" title="Permanent link">&para;</a></h2>
 <p>You supply two, and optionally more for <a href="../marketplace/">marketplaces</a>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">type</span><span class="w"> </span><span class="nx">Store</span><span class="w"> </span><span class="kd">interface</span><span class="w"> </span><span class="p">{</span>
@@ -1097,8 +1194,8 @@ its metadata and the mapping is never used.</p>
    account is back on the default plan.</li>
 </ol>
 <p>An <code>Entitlement</code> carries <code>Subject</code>, <code>Plan</code>, <code>Granted</code>, <code>SubscribedPlan</code>, <code>Status</code>,
-<code>ValidUntil</code> (information; the status decides), <code>SubscriptionID</code>, <code>CustomerID</code>,
-<code>Origin</code> and <code>EventID</code>. <code>Origin</code> lets a host that also sets plans by hand tell
+<code>Interval</code>, <code>ValidUntil</code> (information; the status decides), <code>Next</code>, <code>NextUnknown</code>,
+<code>SubscriptionID</code>, <code>CustomerID</code>, <code>Origin</code> and <code>EventID</code>. <code>Origin</code> lets a host that also sets plans by hand tell
 where a change came from.</p>
 <h2 id="disputes-and-failed-payments">Disputes and failed payments<a class="headerlink" href="#disputes-and-failed-payments" title="Permanent link">&para;</a></h2>
 <p>A <strong>dispute</strong> (a chargeback) arrives as <code>EventDisputeOpened</code> and, once decided,

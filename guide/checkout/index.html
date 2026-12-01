@@ -758,6 +758,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../releases/v0.3.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    v0.3.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../releases/v0.2.0/" class="md-nav__link">
         
   
@@ -1158,9 +1186,49 @@ not make two.</p>
 <h2 id="the-customer-portal">The customer portal<a class="headerlink" href="#the-customer-portal" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nx">url</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">client</span><span class="p">.</span><span class="nx">Portal</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="nx">customerID</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;https://app.example.com/billing&quot;</span><span class="p">)</span>
 </code></pre></div>
-<p>The portal is where a buyer updates a card, changes plan and cancels. Configure
-which of those it allows in the Stripe dashboard. Changes made there come back as
-subscription events.</p>
+<p>The portal is where a buyer updates a card, changes plan and cancels. Changes made
+there come back as subscription events.</p>
+<p><a href="../catalog/#syncing">Sync</a> keeps a portal configuration of the app's own, marked
+with <code>payforge_app</code>, so nothing is set by hand and apps that share an account do
+not change each other's. It never touches the account's default configuration.</p>
+<table>
+<thead>
+<tr>
+<th>In the portal</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Switch plans</td>
+<td>Between the prices of the spec's self-serve plans, at most 10 plans</td>
+</tr>
+<tr>
+<td>An upgrade</td>
+<td>Takes effect and is invoiced at once, prorated</td>
+</tr>
+<tr>
+<td>A downgrade, or a shorter interval</td>
+<td>Waits for the end of the period</td>
+</tr>
+<tr>
+<td>Cancel</td>
+<td>At the end of the period</td>
+</tr>
+<tr>
+<td>Payment method, invoices, name, address and tax ID</td>
+<td>Allowed</td>
+</tr>
+<tr>
+<td>Quantity, pausing</td>
+<td>Not allowed</td>
+</tr>
+</tbody>
+</table>
+<p><code>Config.Portal</code> sets the headline and the privacy policy and terms links.
+<code>Config.Portal.Dashboard</code> leaves it all to the dashboard instead. Before the first
+sync, or when the key may not list configurations, the portal opens with the
+account's default one. The business name on it is the account's.</p>
 <h2 id="mapping-errors-to-responses">Mapping errors to responses<a class="headerlink" href="#mapping-errors-to-responses" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

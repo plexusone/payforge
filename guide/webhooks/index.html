@@ -736,6 +736,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../releases/v0.3.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    v0.3.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../releases/v0.2.0/" class="md-nav__link">
         
   
@@ -1024,7 +1052,12 @@ attack.</p>
 <tr>
 <td><code>EventSubscriptionCreated</code> / <code>Updated</code> / <code>Ended</code></td>
 <td><code>customer.subscription.*</code></td>
-<td><code>Subscription</code>: status, every line item's price and lookup key, period end, trial end</td>
+<td><code>Subscription</code>: status, every line item's price and lookup key, period end, trial end, cancellation date</td>
+</tr>
+<tr>
+<td><code>EventScheduleChanged</code></td>
+<td><code>subscription_schedule.*</code> (created, updated, released, canceled, completed, aborted)</td>
+<td>The customer; the lifecycle reads the subscription</td>
 </tr>
 <tr>
 <td><code>EventCheckoutCompleted</code></td>
@@ -1074,6 +1107,8 @@ when the event gives none it is zero, never invented.</p>
 <p><strong>Acknowledge an <code>EventIgnored</code></strong> with a 200 and move on. Stripe retries anything
 else for days.</p>
 <h2 id="registering-endpoints">Registering endpoints<a class="headerlink" href="#registering-endpoints" title="Permanent link">&para;</a></h2>
+<p><code>stripe.WebhookEvents(spec)</code> lists the event types your account's endpoint
+subscribes to, and <code>Client.Check</code> compares a registered endpoint with it.</p>
 <ul>
 <li>One endpoint for your own account's events: subscriptions, checkout
   (including <code>checkout.session.async_payment_failed</code>), invoices, refunds,

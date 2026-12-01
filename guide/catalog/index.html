@@ -470,6 +470,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#checking" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#changing-the-catalog" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -736,6 +747,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../releases/v0.3.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    v0.3.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../releases/v0.2.0/" class="md-nav__link">
         
   
@@ -908,6 +947,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#checking" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#changing-the-catalog" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1011,7 +1061,7 @@ first. Always look before you write:</p>
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">}</span>
 </code></pre></div>
 <p>The actions are <code>create_product</code>, <code>update_product</code>, <code>create_price</code>,
-<code>replace_price</code> and <code>unchanged</code>. Sync follows four rules:</p>
+<code>replace_price</code>, <code>create_portal</code>, <code>update_portal</code> and <code>unchanged</code>. Sync follows four rules:</p>
 <ul>
 <li><strong>It is safe to repeat.</strong> A second run changes nothing.</li>
 <li><strong>It never deletes.</strong> A product or price that is no longer in the spec stays at
@@ -1029,8 +1079,44 @@ first. Always look before you write:</p>
 </ul>
 <p>The command-line version is <a href="https://github.com/plexusone/payforge/tree/main/examples/catalog"><code>examples/catalog</code></a>; it runs
 a dry run unless given <code>-apply</code>.</p>
+<p>Sync also keeps the app's <a href="../checkout/#the-customer-portal">customer portal</a>, so a
+replaced price is offered there in the same run.</p>
 <p>With <code>Config.TaxCode</code> set, a sync also gives each product that tax code. Without
 it, products' tax codes are left alone.</p>
+<h2 id="checking">Checking<a class="headerlink" href="#checking" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nx">report</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">client</span><span class="p">.</span><span class="nx">Check</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;https://app.example.com/webhooks/stripe&quot;</span><span class="p">)</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">for</span><span class="w"> </span><span class="nx">_</span><span class="p">,</span><span class="w"> </span><span class="nx">it</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="k">range</span><span class="w"> </span><span class="nx">report</span><span class="p">.</span><span class="nx">Items</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="c1">// ok, wrong or unknown</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">(</span><span class="nx">it</span><span class="p">.</span><span class="nx">Status</span><span class="p">,</span><span class="w"> </span><span class="nx">it</span><span class="p">.</span><span class="nx">Name</span><span class="p">,</span><span class="w"> </span><span class="nx">it</span><span class="p">.</span><span class="nx">Detail</span><span class="p">)</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="p">}</span>
+</code></pre></div>
+<p><code>Check</code> writes nothing. It reports what a sync would change, what the key may not
+read, and whether the webhook endpoint at that address is registered, enabled and
+subscribed to <code>WebhookEvents</code>. What it cannot read is <code>unknown</code>, and only <code>wrong</code>
+makes <code>report.OK()</code> false. It cannot tell whether the key may write, or whether
+Managed Payments is active.</p>
+<p>A restricted key needs:</p>
+<table>
+<thead>
+<tr>
+<th>Resource</th>
+<th>Permission</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Products, prices, customers, Checkout Sessions, customer portal</td>
+<td>Write</td>
+</tr>
+<tr>
+<td>Subscriptions, subscription schedules</td>
+<td>Read</td>
+</tr>
+<tr>
+<td>Webhook endpoints</td>
+<td>Read, for <code>Check</code> alone; without it that item is <code>unknown</code></td>
+</tr>
+</tbody>
+</table>
 <h2 id="changing-the-catalog">Changing the catalog<a class="headerlink" href="#changing-the-catalog" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1069,10 +1155,10 @@ is read as the subject (and <code>myapp_plan</code> as the event's <code>Plan</c
 <p>Their prices have no lookup key, so by default they <strong>grant nothing</strong>. To keep
 existing subscribers on their plans, list each such price and the plan it is
 for in the lifecycle, and only those prices grant, and only that plan:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nx">life</span><span class="p">.</span><span class="nx">LegacyPrices</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kd">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kt">string</span><span class="p">{</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="s">&quot;price_1Abc...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;plus&quot;</span><span class="p">,</span><span class="w">     </span><span class="c1">// the old monthly Plus price</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="s">&quot;price_1Def...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;business&quot;</span><span class="p">,</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nx">life</span><span class="p">.</span><span class="nx">LegacyPrices</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kd">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kt">string</span><span class="p">{</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="s">&quot;price_1Abc...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;plus&quot;</span><span class="p">,</span><span class="w">     </span><span class="c1">// the old monthly Plus price</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="s">&quot;price_1Def...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;business&quot;</span><span class="p">,</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="p">}</span>
 </code></pre></div>
 <p>The subscription's metadata is never trusted to name the plan: anyone who can
 edit it, in the dashboard or through the API, could otherwise name a better

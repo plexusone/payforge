@@ -714,6 +714,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../releases/v0.3.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    v0.3.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../releases/v0.2.0/" class="md-nav__link">
         
   
@@ -924,9 +952,14 @@ reading of Stripe. These have not been confirmed against Stripe's test mode:</p>
 <li>How long Customer Search lags a creation.</li>
 <li>That <code>transfer_lookup_key</code> moves a key off an archived price.</li>
 <li>Managed Payments: that an account without it accepts <code>managed_payments[enabled]</code>
-  set to false, the error of one that is not activated, plan changes and
-  proration in the portal, and the events of a refund by Link.</li>
+  set to false, the error of one that is not activated, and the events of a
+  refund by Link or of a cancellation on Link's site.</li>
+<li>That a restricted key with write access to the customer portal may list, create
+  and update its configurations.</li>
 </ul>
+<p>Confirmed in a Stripe sandbox, by hand: a sync, a plan checkout through Managed
+Payments, an upgrade, a scheduled downgrade, a cancellation and its undoing in the
+portal, and the events of each.</p>
 <p>An opt-in live test exists for these (<code>stripe/live_test.go</code>) and has <strong>not been
 run yet</strong>. See <a href="#running-the-live-test">Running the live test</a>.</p>
 <h2 id="design-limits">Design limits<a class="headerlink" href="#design-limits" title="Permanent link">&para;</a></h2>
