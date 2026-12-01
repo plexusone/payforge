@@ -70,6 +70,9 @@ The actions are `create_product`, `update_product`, `create_price`,
 The command-line version is [`examples/catalog`](https://github.com/plexusone/payforge/tree/main/examples/catalog); it runs
 a dry run unless given `-apply`.
 
+With `Config.TaxCode` set, a sync also gives each product that tax code. Without
+it, products' tax codes are left alone.
+
 ## Changing the catalog
 
 | You change | What happens |

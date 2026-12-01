@@ -19,6 +19,9 @@ reading of Stripe. These have not been confirmed against Stripe's test mode:
 - That a trial that ends without a card emits `customer.subscription.deleted`.
 - How long Customer Search lags a creation.
 - That `transfer_lookup_key` moves a key off an archived price.
+- Managed Payments: that an account without it accepts `managed_payments[enabled]`
+  set to false, the error of one that is not activated, plan changes and
+  proration in the portal, and the events of a refund by Link.
 
 An opt-in live test exists for these (`stripe/live_test.go`) and has **not been
 run yet**. See [Running the live test](#running-the-live-test).
@@ -36,6 +39,7 @@ run yet**. See [Running the live test](#running-the-live-test).
   paid later. One-time purchases are not limited.
 - **One Stripe API call per subscription event, and per sale**, to read the
   provider's current state. That is the price of order not mattering.
+- **One tax code per spec.** Every product has `Config.TaxCode`.
 - **Cross-border sellers** are not supported; see
   [marketplaces](marketplace.md#sellers-outside-your-stripe-region).
 - **A changed customer email inside a day** can create a second customer when

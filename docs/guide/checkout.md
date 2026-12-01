@@ -87,6 +87,45 @@ sess, err := client.CheckoutPlan(ctx, payforge.PlanCheckout{
 Paying does **not** change the account's plan by itself. The plan changes when
 the subscription's webhook arrives; see [the lifecycle](lifecycle.md).
 
+## Who sells
+
+`stripe.Config.Seller` says who the buyer buys from.
+
+| | `SellerStripe` (default) | `SellerSelf` |
+| --- | --- | --- |
+| Merchant of record | Stripe, as Link | The account's owner |
+| Sales tax, VAT, GST | Stripe collects and remits | Yours |
+| Fraud and disputes | Stripe handles; the dispute fee is yours | Yours |
+| Fee | Processing, and Managed Payments' fee | Processing |
+| Receipts and statement | From Link, `LINK.COM*` and your name | Yours |
+| Sells | Digital products | Anything Stripe allows |
+| Connect marketplaces | No | Yes |
+| `Config.TaxCode` | Required | Optional |
+
+```go
+client, err := stripe.New(spec, stripe.Config{
+    SecretKey:       key,
+    AllowedURLHosts: hosts,
+    TaxCode:         "txcd_10103000", // software as a service, personal use
+})
+```
+
+- **The tax code is a tax classification, so it is yours to choose.** Stripe
+  lists the codes, and which are eligible for Managed Payments. One code covers
+  everything the spec sells.
+- **Run a sync after setting it.** Stripe refuses to sell a product without one
+  through Managed Payments.
+- **Managed Payments needs activating** in the account, after Stripe's review.
+- **Tax is added to the price** by default, so a buyer pays more than the spec's
+  amount where tax applies. Say so on the pricing page.
+- **Stripe may refund a buyer,** and asks you first only sometimes. A refund does
+  not cancel the subscription.
+- **Changing the seller affects new checkouts only.** A subscription stays with
+  the seller it was bought from.
+
+`stripe.New` refuses a seller that cannot work, and nothing falls back from one
+to the other: they differ in who owes the tax.
+
 ## Buying something once
 
 ```go
