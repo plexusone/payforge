@@ -20,8 +20,14 @@ reading of Stripe. These have not been confirmed against Stripe's test mode:
 - How long Customer Search lags a creation.
 - That `transfer_lookup_key` moves a key off an archived price.
 - Managed Payments: that an account without it accepts `managed_payments[enabled]`
-  set to false, the error of one that is not activated, plan changes and
-  proration in the portal, and the events of a refund by Link.
+  set to false, the error of one that is not activated, and the events of a
+  refund by Link or of a cancellation on Link's site.
+- That a restricted key with write access to the customer portal may list, create
+  and update its configurations.
+
+Confirmed in a Stripe sandbox, by hand: a sync, a plan checkout through Managed
+Payments, an upgrade, a scheduled downgrade, a cancellation and its undoing in the
+portal, and the events of each.
 
 An opt-in live test exists for these (`stripe/live_test.go`) and has **not been
 run yet**. See [Running the live test](#running-the-live-test).

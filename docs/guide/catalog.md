@@ -51,7 +51,7 @@ if report.Changed() {
 ```
 
 The actions are `create_product`, `update_product`, `create_price`,
-`replace_price` and `unchanged`. Sync follows four rules:
+`replace_price`, `create_portal`, `update_portal` and `unchanged`. Sync follows four rules:
 
 - **It is safe to repeat.** A second run changes nothing.
 - **It never deletes.** A product or price that is no longer in the spec stays at
@@ -70,8 +70,34 @@ The actions are `create_product`, `update_product`, `create_price`,
 The command-line version is [`examples/catalog`](https://github.com/plexusone/payforge/tree/main/examples/catalog); it runs
 a dry run unless given `-apply`.
 
+Sync also keeps the app's [customer portal](checkout.md#the-customer-portal), so a
+replaced price is offered there in the same run.
+
 With `Config.TaxCode` set, a sync also gives each product that tax code. Without
 it, products' tax codes are left alone.
+
+## Checking
+
+```go
+report, err := client.Check(ctx, "https://app.example.com/webhooks/stripe")
+for _, it := range report.Items { // ok, wrong or unknown
+    fmt.Println(it.Status, it.Name, it.Detail)
+}
+```
+
+`Check` writes nothing. It reports what a sync would change, what the key may not
+read, and whether the webhook endpoint at that address is registered, enabled and
+subscribed to `WebhookEvents`. What it cannot read is `unknown`, and only `wrong`
+makes `report.OK()` false. It cannot tell whether the key may write, or whether
+Managed Payments is active.
+
+A restricted key needs:
+
+| Resource | Permission |
+|---|---|
+| Products, prices, customers, Checkout Sessions, customer portal | Write |
+| Subscriptions, subscription schedules | Read |
+| Webhook endpoints | Read, for `Check` alone; without it that item is `unknown` |
 
 ## Changing the catalog
 

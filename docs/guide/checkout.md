@@ -150,9 +150,26 @@ not make two.
 url, err := client.Portal(ctx, customerID, "https://app.example.com/billing")
 ```
 
-The portal is where a buyer updates a card, changes plan and cancels. Configure
-which of those it allows in the Stripe dashboard. Changes made there come back as
-subscription events.
+The portal is where a buyer updates a card, changes plan and cancels. Changes made
+there come back as subscription events.
+
+[Sync](catalog.md#syncing) keeps a portal configuration of the app's own, marked
+with `payforge_app`, so nothing is set by hand and apps that share an account do
+not change each other's. It never touches the account's default configuration.
+
+| In the portal | |
+|---|---|
+| Switch plans | Between the prices of the spec's self-serve plans, at most 10 plans |
+| An upgrade | Takes effect and is invoiced at once, prorated |
+| A downgrade, or a shorter interval | Waits for the end of the period |
+| Cancel | At the end of the period |
+| Payment method, invoices, name, address and tax ID | Allowed |
+| Quantity, pausing | Not allowed |
+
+`Config.Portal` sets the headline and the privacy policy and terms links.
+`Config.Portal.Dashboard` leaves it all to the dashboard instead. Before the first
+sync, or when the key may not list configurations, the portal opens with the
+account's default one. The business name on it is the account's.
 
 ## Mapping errors to responses
 

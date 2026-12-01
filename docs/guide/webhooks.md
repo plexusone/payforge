@@ -52,7 +52,8 @@ attack.
 
 | `Kind` | Stripe events | Carries |
 |--------|---------------|---------|
-| `EventSubscriptionCreated` / `Updated` / `Ended` | `customer.subscription.*` | `Subscription`: status, every line item's price and lookup key, period end, trial end |
+| `EventSubscriptionCreated` / `Updated` / `Ended` | `customer.subscription.*` | `Subscription`: status, every line item's price and lookup key, period end, trial end, cancellation date |
+| `EventScheduleChanged` | `subscription_schedule.*` (created, updated, released, canceled, completed, aborted) | The customer; the lifecycle reads the subscription |
 | `EventCheckoutCompleted` | `checkout.session.completed`, `checkout.session.async_payment_succeeded` | `Checkout`: mode, whether `Paid`, payment intent, amount |
 | `EventCheckoutFailed` | `checkout.session.async_payment_failed` | `Checkout`, with `Paid` false |
 | `EventInvoicePaid` / `Failed` | `invoice.paid`, `invoice.payment_failed` | `Invoice` |
@@ -75,6 +76,9 @@ when the event gives none it is zero, never invented.
 else for days.
 
 ## Registering endpoints
+
+`stripe.WebhookEvents(spec)` lists the event types your account's endpoint
+subscribes to, and `Client.Check` compares a registered endpoint with it.
 
 - One endpoint for your own account's events: subscriptions, checkout
   (including `checkout.session.async_payment_failed`), invoices, refunds,

@@ -91,6 +91,35 @@ plan.
   taken from a connected account.
 - With nothing that grants, the account is on the spec's default plan.
 
+## What happens next
+
+`Entitlement.Next` says what is set to happen to the subscription, so you can
+tell people instead of showing a renewal date that is no longer true:
+
+| `Next.Kind` | Meaning | `Plan` and `Interval` |
+|---|---|---|
+| `NextNothing` | It renews, or there is none | Empty |
+| `NextEnds` | It ends at `At`, such as after a cancellation | The plan the account will be on |
+| `NextChanges` | It changes at `At`, such as a downgrade that waits for the period's end | What it changes to, or empty when that is not one of the spec's plans, or only a quantity changes: say that it changes, not to what |
+
+- **It is information.** What is granted follows the subscription's status alone,
+  so start nothing, such as a deletion period, from `Next`.
+- **Show `Next.At`,** which can differ from `ValidUntil`.
+- **It is the whole current state.** `NextNothing` clears what you stored, as
+  when a cancellation is undone. The exception is `NextUnknown` with
+  `NextNothing`: a schedule could not be read, so keep what you have.
+- A cancellation is read from `cancel_at` and `cancel_at_period_end`. Stripe's
+  `flexible` billing mode uses only the first.
+- A scheduled change is read from the subscription's schedule. **Stripe sends
+  `customer.subscription.updated` before the schedule has its phases,** so the
+  endpoint needs the schedules' own events too; `EventScheduleChanged` makes the
+  lifecycle read the subscription again. It needs `Provider`.
+- **Canceling drops a downgrade that was waiting,** and undoing the cancellation
+  does not bring it back. Say what the subscription renews at.
+- A key that may not read schedules costs the announcement, never the plan.
+
+`payforgetest.Next` checks a sink that keeps it.
+
 ## The ports
 
 You supply two, and optionally more for [marketplaces](marketplace.md).
@@ -122,8 +151,8 @@ its metadata and the mapping is never used.
    account is back on the default plan.
 
 An `Entitlement` carries `Subject`, `Plan`, `Granted`, `SubscribedPlan`, `Status`,
-`ValidUntil` (information; the status decides), `SubscriptionID`, `CustomerID`,
-`Origin` and `EventID`. `Origin` lets a host that also sets plans by hand tell
+`Interval`, `ValidUntil` (information; the status decides), `Next`, `NextUnknown`,
+`SubscriptionID`, `CustomerID`, `Origin` and `EventID`. `Origin` lets a host that also sets plans by hand tell
 where a change came from.
 
 ## Disputes and failed payments
