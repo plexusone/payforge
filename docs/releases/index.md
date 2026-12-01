@@ -4,7 +4,10 @@ Release notes, one file per version, newest first. The
 [changelog](changelog.md) is generated from `CHANGELOG.json` and lists every
 change with its commit.
 
-The latest release, [v0.1.1](v0.1.1.md), treats names under `localhost` as
+The latest release, [v0.2.0](v0.2.0.md), sells through Stripe Managed Payments
+by default, or in the account's own name.
+
+Before it, [v0.1.1](v0.1.1.md) treated names under `localhost` as
 loopback hosts: a test-mode key accepts them and a live key refuses them,
 with or without a trailing dot.
 
